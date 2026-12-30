@@ -70,7 +70,6 @@ dependencies {
     implementation(libs.squareup.okhttp)
     implementation(libs.converter.gson)
     implementation(libs.gson)
-    implementation(libs.logging.interceptor)
     
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)
@@ -93,7 +92,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.aliumujib"
             artifactId = "nibo"
-            version = "3.1.1"
+            version = "3.1.2"
 
             afterEvaluate {
                 from(components["release"])

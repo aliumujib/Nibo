@@ -1,9 +1,7 @@
 package com.aliumujib.nibo.api
 
-import android.util.Log
 import com.aliumujib.nibo.data.SelectedPlace
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -15,16 +13,9 @@ import java.util.concurrent.TimeUnit
 class PlacesDataSource(
     private val apiKey: String
 ) {
-    private val loggingInterceptor = HttpLoggingInterceptor { message ->
-        Log.d("PlacesAPI", message)
-    }.apply {
-        level = HttpLoggingInterceptor.Level.BODY
-    }
-
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor(loggingInterceptor)
         .build()
 
     private val api: GooglePlacesApi = Retrofit.Builder()
@@ -33,10 +24,6 @@ class PlacesDataSource(
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(GooglePlacesApi::class.java)
-    
-    init {
-        Log.d("PlacesAPI", "PlacesDataSource initialized with API key: ${apiKey.take(10)}...")
-    }
 
     /**
      * Search for places based on a query string.
@@ -48,20 +35,15 @@ class PlacesDataSource(
         radius: Int? = null,
         language: String? = null
     ): Result<List<PlacePrediction>> {
-        Log.d("PlacesAPI", "searchPlaces called with query: '$query', types: $types")
-        
         if (query.length < 2) {
-            Log.d("PlacesAPI", "Query too short, returning empty list")
             return Result.success(emptyList())
         }
 
         if (apiKey.isBlank()) {
-            Log.e("PlacesAPI", "API key is blank!")
             return Result.failure(PlacesApiException("API key is not configured"))
         }
 
         return try {
-            Log.d("PlacesAPI", "Making autocomplete request...")
             val response = api.autocomplete(
                 input = query,
                 apiKey = apiKey,
@@ -71,34 +53,26 @@ class PlacesDataSource(
                 language = language
             )
 
-            Log.d("PlacesAPI", "Response status: ${response.status}, predictions: ${response.predictions.size}")
-            
             when (response.status) {
                 "OK" -> {
-                    Log.d("PlacesAPI", "Success! Found ${response.predictions.size} predictions")
                     Result.success(response.predictions)
                 }
                 "ZERO_RESULTS" -> {
-                    Log.d("PlacesAPI", "Zero results for query: $query")
                     Result.success(emptyList())
                 }
                 "REQUEST_DENIED" -> {
-                    Log.e("PlacesAPI", "Request denied: ${response.errorMessage}")
                     Result.failure(PlacesApiException("API request denied: ${response.errorMessage}"))
                 }
                 "INVALID_REQUEST" -> {
-                    Log.e("PlacesAPI", "Invalid request: ${response.errorMessage}")
                     Result.failure(PlacesApiException("Invalid request: ${response.errorMessage}"))
                 }
                 else -> {
-                    Log.e("PlacesAPI", "Unknown error: ${response.status} - ${response.errorMessage}")
                     Result.failure(
                         PlacesApiException(response.errorMessage ?: "Unknown error: ${response.status}")
                     )
                 }
             }
         } catch (e: Exception) {
-            Log.e("PlacesAPI", "Network error: ${e.message}", e)
             Result.failure(PlacesApiException("Network error: ${e.message}", e))
         }
     }
@@ -119,16 +93,12 @@ class PlacesDataSource(
         preferEstablishments: Boolean = true,
         language: String? = null
     ): Result<SelectedPlace> {
-        Log.d("PlacesAPI", "reverseGeocode called with lat: $latitude, lng: $longitude")
-        
         if (apiKey.isBlank()) {
-            Log.e("PlacesAPI", "API key is blank!")
             return Result.failure(PlacesApiException("API key is not configured"))
         }
 
         return try {
             val latLng = "$latitude,$longitude"
-            Log.d("PlacesAPI", "Making reverse geocode request for: $latLng")
             
             val response = api.reverseGeocode(
                 latLng = latLng,
@@ -136,8 +106,6 @@ class PlacesDataSource(
                 language = language
             )
 
-            Log.d("PlacesAPI", "Response status: ${response.status}, results: ${response.results.size}")
-            
             when (response.status) {
                 "OK" -> {
                     val result = if (preferEstablishments) {
@@ -158,7 +126,6 @@ class PlacesDataSource(
                     
                     if (result != null) {
                         val placeName = extractPlaceName(result)
-                        Log.d("PlacesAPI", "Reverse geocode success: $placeName")
                         
                         Result.success(
                             SelectedPlace(
@@ -170,35 +137,28 @@ class PlacesDataSource(
                             )
                         )
                     } else {
-                        Log.w("PlacesAPI", "No results found for coordinates")
                         Result.failure(PlacesApiException("No place found at coordinates"))
                     }
                 }
                 "ZERO_RESULTS" -> {
-                    Log.w("PlacesAPI", "No results for coordinates: $latLng")
                     Result.failure(PlacesApiException("No place found at coordinates"))
                 }
                 "REQUEST_DENIED" -> {
-                    Log.e("PlacesAPI", "Request denied: ${response.errorMessage}")
                     Result.failure(PlacesApiException("API request denied: ${response.errorMessage}"))
                 }
                 "INVALID_REQUEST" -> {
-                    Log.e("PlacesAPI", "Invalid request: ${response.errorMessage}")
                     Result.failure(PlacesApiException("Invalid coordinates or parameters"))
                 }
                 "OVER_QUERY_LIMIT" -> {
-                    Log.e("PlacesAPI", "API quota exceeded")
                     Result.failure(PlacesApiException("API quota exceeded. Try again later."))
                 }
                 else -> {
-                    Log.e("PlacesAPI", "Unknown error: ${response.status} - ${response.errorMessage}")
                     Result.failure(
                         PlacesApiException(response.errorMessage ?: "Unknown error: ${response.status}")
                     )
                 }
             }
         } catch (e: Exception) {
-            Log.e("PlacesAPI", "Network error during reverse geocode: ${e.message}", e)
             Result.failure(PlacesApiException("Network error: ${e.message}", e))
         }
     }
@@ -247,21 +207,16 @@ class PlacesDataSource(
      * Get details for a specific place by its ID.
      */
     suspend fun getPlaceDetails(placeId: String): Result<SelectedPlace> {
-        Log.d("PlacesAPI", "getPlaceDetails called with placeId: $placeId")
-        
         return try {
             val response = api.getPlaceDetails(
                 placeId = placeId,
                 apiKey = apiKey
             )
 
-            Log.d("PlacesAPI", "Place details response status: ${response.status}")
-            
             when (response.status) {
                 "OK" -> {
                     val result = response.result
                     if (result != null) {
-                        Log.d("PlacesAPI", "Place details found: ${result.name}")
                         Result.success(
                             SelectedPlace(
                                 placeId = result.placeId,
@@ -272,19 +227,16 @@ class PlacesDataSource(
                             )
                         )
                     } else {
-                        Log.e("PlacesAPI", "Place details result is null")
                         Result.failure(PlacesApiException("Place details not found"))
                     }
                 }
                 else -> {
-                    Log.e("PlacesAPI", "Place details error: ${response.status} - ${response.errorMessage}")
                     Result.failure(
                         PlacesApiException(response.errorMessage ?: "Unknown error: ${response.status}")
                     )
                 }
             }
         } catch (e: Exception) {
-            Log.e("PlacesAPI", "Network error getting place details: ${e.message}", e)
             Result.failure(PlacesApiException("Network error: ${e.message}", e))
         }
     }
