@@ -33,7 +33,7 @@ Add the dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.aliumujib:Nibo:3.1.1")
+    implementation("com.github.aliumujib:Nibo:3.1.2")
 }
 ```
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 // build.gradle
 dependencies {
-    implementation 'com.github.aliumujib:Nibo:3.1.1'
+    implementation 'com.github.aliumujib:Nibo:3.1.2'
 }
 ```
 
