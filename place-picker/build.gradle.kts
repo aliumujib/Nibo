@@ -70,7 +70,6 @@ dependencies {
     implementation(libs.squareup.okhttp)
     implementation(libs.converter.gson)
     implementation(libs.gson)
-    implementation(libs.logging.interceptor)
     
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)

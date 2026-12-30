@@ -1,6 +1,5 @@
 package com.aliumujib.nibo.ui
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aliumujib.nibo.api.PlacePrediction
@@ -14,8 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-private const val TAG = "PlacePickerVM"
 
 /**
  * ViewModel for the PlacePicker screen.
@@ -33,10 +30,6 @@ class PlacePickerViewModel(
     private var searchJob: Job? = null
 
     init {
-        Log.d(TAG, "PlacePickerViewModel initialized")
-        Log.d(TAG, "API Key configured: ${config.apiKey.isNotBlank()}")
-        Log.d(TAG, "API Key (first 10 chars): ${config.apiKey.take(10)}...")
-        
         if (config.initialQuery.isNotEmpty()) {
             searchPlaces(config.initialQuery)
         }
@@ -54,14 +47,12 @@ class PlacePickerViewModel(
     }
 
     private fun updateQuery(query: String) {
-        Log.d(TAG, "updateQuery: '$query'")
         _state.update { it.copy(query = query, error = null) }
         
         // Cancel previous search
         searchJob?.cancel()
         
         if (query.isEmpty()) {
-            Log.d(TAG, "Query empty, clearing predictions")
             _state.update { it.copy(predictions = emptyList(), isLoading = false) }
             return
         }
@@ -74,12 +65,10 @@ class PlacePickerViewModel(
     }
 
     private fun searchPlaces(query: String) {
-        Log.d(TAG, "searchPlaces: '$query'")
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
 
             val types = config.placeTypes.joinToString("|")
-            Log.d(TAG, "Searching with types: $types")
             
             apiClient.searchPlaces(
                 query = query,
@@ -88,7 +77,6 @@ class PlacePickerViewModel(
                 radius = config.radiusMeters
             ).fold(
                 onSuccess = { predictions ->
-                    Log.d(TAG, "Search success: ${predictions.size} predictions")
                     _state.update { 
                         it.copy(
                             predictions = predictions,
@@ -97,7 +85,6 @@ class PlacePickerViewModel(
                     }
                 },
                 onFailure = { error ->
-                    Log.e(TAG, "Search failed: ${error.message}", error)
                     _state.update { 
                         it.copy(
                             error = error.message,
